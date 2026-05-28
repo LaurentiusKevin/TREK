@@ -1,4 +1,4 @@
-// FE-COMP-MAP-001 to FE-COMP-MAP-017
+// FE-COMP-MAP-001 to FE-COMP-MAP-018
 import { render, screen, waitFor } from '../../../tests/helpers/render';
 import userEvent from '@testing-library/user-event';
 import { useAuthStore } from '../../store/authStore';
@@ -184,4 +184,24 @@ describe('MapSettingsTab', () => {
       expect(screen.getByDisplayValue('40')).toBeInTheDocument();
     });
   });
+
+  it('FE-COMP-MAP-018: route calculation toggle is saved with map settings', async () => {
+    const user = userEvent.setup();
+    const updateSettings = vi.fn().mockResolvedValue(undefined);
+    seedStore(useSettingsStore, {
+      settings: buildSettings({ route_calculation: true }),
+      updateSettings,
+    });
+    render(<MapSettingsTab />);
+
+    const routeLabel = screen.getByText('Route Calculation');
+    const routeToggle = routeLabel.parentElement!.parentElement!.querySelector('button')!;
+    await user.click(routeToggle);
+    await user.click(screen.getByText('Save Map'));
+
+    expect(updateSettings).toHaveBeenCalledWith(expect.objectContaining({
+      route_calculation: false,
+    }));
+  });
+
 });
