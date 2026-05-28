@@ -1,7 +1,7 @@
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react'
 import { useSettingsStore } from '../store/settingsStore'
 import { useTripStore } from '../store/tripStore'
-import { calculateSegments } from '../components/Map/RouteCalculator'
+import { calculateRoute, calculateSegments } from '../components/Map/RouteCalculator'
 import type { TripStoreState } from '../store/tripStore'
 import type { RouteSegment, RouteResult } from '../types'
 
@@ -9,8 +9,8 @@ const TRANSPORT_TYPES = ['flight', 'train', 'bus', 'car', 'cruise']
 
 /**
  * Manages route calculation state for a selected day. Extracts geo-coded waypoints from
- * day assignments, draws a straight-line route, and optionally fetches per-segment
- * driving/walking durations via OSRM. Aborts in-flight requests when the day changes.
+ * day assignments, draws straight-line segments when routing is disabled, and fetches OSRM
+ * road-following geometry plus per-segment driving/walking durations when routing is enabled. Aborts in-flight requests when the day changes.
  */
 export function useRouteCalculation(tripStore: TripStoreState, selectedDayId: number | null) {
   const [route, setRoute] = useState<[number, number][][] | null>(null)
@@ -79,21 +79,41 @@ export function useRouteCalculation(tripStore: TripStoreState, selectedDayId: nu
     }
     if (currentSeg.length >= 2) segments.push(currentSeg)
 
-    const geocodedWaypoints = da.map(a => a.place).filter(p => p?.lat && p?.lng) as { lat: number; lng: number }[]
-
-    if (segments.length === 0 && geocodedWaypoints.length < 2) {
+    if (segments.length === 0) {
       setRoute(null); setRouteSegments([]); return
     }
-    setRoute(segments.length > 0 ? segments : null)
+
+    // Always draw the simple point-to-point shape immediately. If routing is
+    // enabled, OSRM will replace this with road-following geometry below; if
+    // OSRM cannot find a route, the user still has a useful visual fallback.
+    setRoute(segments)
     if (!routeCalcEnabled) { setRouteSegments([]); return }
+
     const controller = new AbortController()
     routeAbortRef.current = controller
     try {
-      const calcSegments = await calculateSegments(geocodedWaypoints, { signal: controller.signal })
-      if (!controller.signal.aborted) setRouteSegments(calcSegments)
+      const routedSegments = await Promise.all(
+        segments.map((segment) => calculateRoute(
+          segment.map(([lat, lng]) => ({ lat, lng })),
+          'driving',
+          { signal: controller.signal }
+        ))
+      )
+      const calcSegmentsNested = await Promise.all(
+        segments.map((segment) => calculateSegments(
+          segment.map(([lat, lng]) => ({ lat, lng })),
+          { signal: controller.signal }
+        ))
+      )
+      if (!controller.signal.aborted) {
+        setRoute(routedSegments.map((result) => result.coordinates))
+        setRouteSegments(calcSegmentsNested.flat())
+      }
     } catch (err: unknown) {
-      if (err instanceof Error && err.name !== 'AbortError') setRouteSegments([])
-      else if (!(err instanceof Error)) setRouteSegments([])
+      if (!controller.signal.aborted) {
+        if (err instanceof Error && err.name !== 'AbortError') setRouteSegments([])
+        else if (!(err instanceof Error)) setRouteSegments([])
+      }
     }
   }, [routeCalcEnabled])
 

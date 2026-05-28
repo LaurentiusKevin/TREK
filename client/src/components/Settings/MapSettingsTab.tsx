@@ -143,6 +143,7 @@ export default function MapSettingsTab(): React.ReactElement {
   const [mapboxStyle, setMapboxStyle] = useState<string>(settings.mapbox_style || 'mapbox://styles/mapbox/standard')
   const [mapbox3d, setMapbox3d] = useState<boolean>(settings.mapbox_3d_enabled !== false)
   const [mapboxQuality, setMapboxQuality] = useState<boolean>(settings.mapbox_quality_mode === true)
+  const [routeCalculation, setRouteCalculation] = useState<boolean>(settings.route_calculation !== false)
   const [defaultLat, setDefaultLat] = useState<number | string>(settings.default_lat || 48.8566)
   const [defaultLng, setDefaultLng] = useState<number | string>(settings.default_lng || 2.3522)
   const [defaultZoom, setDefaultZoom] = useState<number | string>(settings.default_zoom || 10)
@@ -154,6 +155,7 @@ export default function MapSettingsTab(): React.ReactElement {
     setMapboxStyle(settings.mapbox_style || 'mapbox://styles/mapbox/standard')
     setMapbox3d(settings.mapbox_3d_enabled !== false)
     setMapboxQuality(settings.mapbox_quality_mode === true)
+    setRouteCalculation(settings.route_calculation !== false)
     setDefaultLat(settings.default_lat || 48.8566)
     setDefaultLng(settings.default_lng || 2.3522)
     setDefaultZoom(settings.default_zoom || 10)
@@ -194,6 +196,7 @@ export default function MapSettingsTab(): React.ReactElement {
         mapbox_style: mapboxStyle,
         mapbox_3d_enabled: mapbox3d,
         mapbox_quality_mode: mapboxQuality,
+        route_calculation: routeCalculation,
         default_lat: parseFloat(String(defaultLat)),
         default_lng: parseFloat(String(defaultLng)),
         default_zoom: parseInt(String(defaultZoom)),
@@ -257,6 +260,16 @@ export default function MapSettingsTab(): React.ReactElement {
         <p className="text-xs text-slate-400 mt-2">
           {t('settings.mapProviderHint')}
         </p>
+      </div>
+
+      <div className="flex items-start gap-3 p-3 rounded-lg border border-slate-200 dark:border-slate-700">
+        <div className="flex-1">
+          <div className="text-sm font-medium text-slate-900 dark:text-white">{t('settings.routeCalculation')}</div>
+          <div className="text-xs text-slate-500 mt-0.5">
+            {t('settings.routeCalculationHint')}
+          </div>
+        </div>
+        <ToggleSwitch on={routeCalculation} onToggle={() => setRouteCalculation(!routeCalculation)} />
       </div>
 
       {/* Leaflet settings */}
